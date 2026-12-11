@@ -12,9 +12,23 @@ from database.models import Database
 
 def main():
     """主函数"""
-    # 获取脚本所在目录（确保路径正确）
+    # 获取脚本所在目录；若打包安装到了只读目录（如 Program Files 或 macOS .app），自动切换到用户数据目录
     script_dir = os.path.dirname(os.path.abspath(__file__))
-    os.chdir(script_dir)  # 切换工作目录到脚本所在位置
+    from utils.path_helpers import ensure_file_accessible, get_user_data_dir, is_directory_writable
+
+    # 优先自动修复旧版可能误锁定的配置文件权限（如 %LOCALAPPDATA%\Programs\GDriveSync\_internal\config\rclone.conf）
+    ensure_file_accessible(os.path.join(script_dir, "config", "rclone.conf"))
+    ensure_file_accessible(os.path.join(script_dir, "config", "token.json"))
+
+    if is_directory_writable(script_dir) and is_directory_writable(os.path.join(script_dir, "config")):
+        work_dir = script_dir
+    else:
+        work_dir = get_user_data_dir("GDriveSync")
+        os.makedirs(os.path.join(work_dir, "config"), exist_ok=True)
+        ensure_file_accessible(os.path.join(work_dir, "config", "rclone.conf"))
+        ensure_file_accessible(os.path.join(work_dir, "config", "token.json"))
+
+    os.chdir(work_dir)
     
     # 创建应用
     app = QApplication(sys.argv)

@@ -17,6 +17,7 @@ from utils.path_helpers import (
     sanitize_filename,
     validate_gdrive_id,
     set_secure_file_permissions,
+    ensure_file_accessible,
 )
 
 
@@ -61,6 +62,7 @@ class GDriveClient:
         返回: 认证是否成功
         """
         # 检查是否已有 JSON 格式令牌（不使用 pickle.load 以防反序列化代码执行）
+        ensure_file_accessible(self.token_path)
         if os.path.exists(self.token_path):
             try:
                 self.creds = Credentials.from_authorized_user_file(self.token_path, SCOPES)
@@ -104,6 +106,7 @@ class GDriveClient:
             token_dir = os.path.dirname(self.token_path)
             if token_dir:
                 os.makedirs(token_dir, exist_ok=True)
+            ensure_file_accessible(self.token_path)
             with open(self.token_path, 'w', encoding='utf-8') as token_file:
                 token_file.write(self.creds.to_json())
             set_secure_file_permissions(self.token_path)

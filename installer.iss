@@ -1,6 +1,6 @@
 [Setup]
 AppName=Google Drive Sync
-AppVersion=1.0.22
+AppVersion=1.0.23
 DefaultDirName={autopf}\GDriveSync
 DefaultGroupName=GDriveSync
 UninstallDisplayIcon={app}\GDriveSync.exe

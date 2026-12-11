@@ -13,6 +13,8 @@ from utils.path_helpers import (
     sanitize_filename,
     validate_gdrive_id,
     set_secure_file_permissions,
+    ensure_file_accessible,
+    get_user_data_dir,
 )
 
 # 官方 Rclone v1.73.5 发布包 SHA-256 校验和（来自 https://downloads.rclone.org/v1.73.5/SHA256SUMS）
@@ -72,7 +74,8 @@ class RcloneWrapper:
             elif os.path.exists(os.path.join(os.path.dirname(sys.executable), self.rclone_path)):
                 self.rclone_path = os.path.join(os.path.dirname(sys.executable), self.rclone_path)
                 
-        self.config_path = os.environ.get("RCLONE_CONFIG_PATH", config_path)
+        self.config_path = os.path.abspath(os.environ.get("RCLONE_CONFIG_PATH", config_path))
+        self._ensure_config_path_ready()
         self.process = None
         self.is_paused = False
         
@@ -81,9 +84,32 @@ class RcloneWrapper:
             print(f"[Warning] Rclone未找到且无法自动下载: {self.rclone_path}")
         
         print(f"[Rclone] 使用路径: {self.rclone_path}")
-        
-        # 确保配置目录存在
-        os.makedirs(os.path.dirname(self.config_path) if os.path.dirname(self.config_path) else "config", exist_ok=True)
+        print(f"[Rclone] 配置路径: {self.config_path}")
+
+    def _ensure_config_path_ready(self) -> None:
+        """确保配置文件路径可读写；若原路径被误锁则自动修复，若处于只读安装目录则回退到用户数据目录。"""
+        config_dir = os.path.dirname(self.config_path) or os.path.abspath("config")
+        try:
+            os.makedirs(config_dir, exist_ok=True)
+        except Exception:
+            pass
+
+        if ensure_file_accessible(self.config_path):
+            return
+
+        # 若已存在但仍不可读写（例如曾被管理员账户创建），尝试删除重建；若目录只读则切换到用户数据目录
+        if os.path.exists(self.config_path):
+            try:
+                os.remove(self.config_path)
+                if ensure_file_accessible(self.config_path):
+                    return
+            except Exception:
+                pass
+
+        fallback_dir = os.path.join(get_user_data_dir("GDriveSync"), "config")
+        os.makedirs(fallback_dir, exist_ok=True)
+        self.config_path = os.path.join(fallback_dir, "rclone.conf")
+        ensure_file_accessible(self.config_path)
         
     def _ensure_rclone_exists(self, download_callback=None) -> bool:
         """确保 rclone 存在，如果不存在则自动下载并校验 SHA-256"""
@@ -238,6 +264,7 @@ class RcloneWrapper:
         parsed_token = json.loads(token_json)
         compact_token = json.dumps(parsed_token, separators=(',', ':'))
 
+        self._ensure_config_path_ready()
         config_dir = os.path.dirname(self.config_path)
         if config_dir:
             os.makedirs(config_dir, exist_ok=True)
@@ -249,8 +276,8 @@ class RcloneWrapper:
             f"token = {compact_token}",
         ]
         if app_id and app_key:
-            clean_id = str(app_id).replace("\r", "").replace("\n", "").strip()
-            clean_key = str(app_key).replace("\r", "").replace("\n", "").strip()
+            clean_id = "".join(str(app_id).splitlines()).strip()
+            clean_key = "".join(str(app_key).splitlines()).strip()
             lines.append(f"client_id = {clean_id}")
             lines.append(f"client_secret = {clean_key}")
 
@@ -502,6 +529,9 @@ class RcloneWrapper:
             # 使用绝对路径和长路径前缀
             local_path_safe = get_safe_path(local_path)
             
+            # 确保配置文件权限正常，避免 rclone 读取时触发 Access is denied
+            ensure_file_accessible(self.config_path)
+
             # 构建rclone命令
             cmd = [
                 self.rclone_path, "copy",
@@ -1014,6 +1044,9 @@ class RcloneWrapper:
                     f"{remote_name}:{base_name}",
                 ]
                 
+            # 确保配置文件权限正常，避免 rclone 读取时触发 Access is denied
+            ensure_file_accessible(self.config_path)
+
             cmd.extend([
                 "--config", self.config_path,
                 "--progress",

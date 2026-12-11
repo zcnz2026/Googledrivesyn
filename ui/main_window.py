@@ -153,22 +153,20 @@ class MainWindow(QMainWindow):
         try:
             from core.rclone_wrapper import RcloneWrapper
             
-            # 检测rclone.exe路径
+            bin_name = "rclone.exe" if os.name == "nt" else "rclone"
+            # 检测 rclone 可执行文件路径（优先当前数据目录 -> exe 同级目录 -> _MEIPASS 打包目录）
             if getattr(sys, 'frozen', False):
-                # 打包环境下
-                # 1. 优先检查 exe 同级目录 (方便用户替换 rclone)
                 exe_dir = os.path.dirname(sys.executable)
-                rclone_path = os.path.join(exe_dir, "rclone.exe")
-                
-                if not os.path.exists(rclone_path):
-                    # 2. 检查临时目录 (如果打包进去了)
-                    if hasattr(sys, '_MEIPASS'):
-                        rclone_path_temp = os.path.join(sys._MEIPASS, "rclone.exe")
-                        if os.path.exists(rclone_path_temp):
-                            rclone_path = rclone_path_temp
+                candidates = [
+                    os.path.join(os.getcwd(), bin_name),
+                    os.path.join(exe_dir, bin_name),
+                ]
+                if hasattr(sys, '_MEIPASS'):
+                    candidates.append(os.path.join(sys._MEIPASS, bin_name))
+                rclone_path = next((p for p in candidates if os.path.exists(p)), candidates[0])
             else:
                 # 开发环境下
-                rclone_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "rclone.exe")
+                rclone_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), bin_name)
             
             # 不提前判断是否存在，直接初始化，让RcloneWrapper去处理自动下载
             self.log(f"正在初始化并在必要时自动部署 Rclone...", "⚙")
