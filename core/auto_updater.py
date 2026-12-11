@@ -11,7 +11,7 @@ try:
     from version import APP_VERSION
 except ImportError:
     APP_VERSION = "1.0.22"  # fallback
-GITHUB_RELEASES_API = "https://api.github.com/repos/nuosishizi/gdrive-sync-tool/releases/latest"
+GITHUB_RELEASES_API = "https://api.github.com/repos/zcnz2026/Googledrivesyn/releases/latest"
 CHECK_INTERVAL_HOURS = 6   # 每 6 小时静默检查一次
 _SAFE_TAG_RE = re.compile(r"^v?\d+(?:\.\d+)*(?:-[0-9A-Za-z._-]+)?$")
 
@@ -119,7 +119,7 @@ class AutoUpdater:
         update_btn = QPushButton("🚀 立即下载新版本")
         update_btn.setStyleSheet("background-color: #4CAF50; color: white; font-weight: bold; padding: 6px 12px;")
         update_btn.clicked.connect(lambda: [
-            webbrowser.open(f"https://github.com/nuosishizi/gdrive-sync-tool/releases/tag/{safe_tag}"),
+            webbrowser.open(f"https://github.com/zcnz2026/Googledrivesyn/releases/tag/{safe_tag}"),
             dlg.accept()
         ])
         btn_layout.addWidget(update_btn)
